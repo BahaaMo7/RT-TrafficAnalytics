@@ -1,6 +1,7 @@
 from src.generator import Traffic_data_generator
 from src.validator import DataValidator
 from src.exporter import TrafficDataExporter
+from src.producer import TrafficKafkaProducer
 from src.config import Simulation_Config
 
 
@@ -13,6 +14,7 @@ def main():
     generator = Traffic_data_generator(config=config)
     validator = DataValidator(config=config)
     exporter = TrafficDataExporter(output_dir="data")
+    producer = TrafficKafkaProducer()
 
     # Start event stream
     stream = generator.generate_events()
@@ -37,6 +39,7 @@ def main():
 
                 if is_valid:
                     file_path = exporter.export_to_csv(batch)
+                    producer.send_events(batch)
 
                     print(f"{len(batch)} events exported successfully")
                     print(f"File: {file_path}")
@@ -59,6 +62,8 @@ def main():
 
             if is_valid:
                 file_path = exporter.export_to_csv(batch)
+                producer.send_events(batch)
+
                 print(f"{len(batch)} remaining events exported")
                 print(f"File: {file_path}")
 
@@ -67,6 +72,7 @@ def main():
                 for error in errors:
                     print(error)
 
+        producer.close()
         print("Traffic simulation stopped successfully.")
 
 
