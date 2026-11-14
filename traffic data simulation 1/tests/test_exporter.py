@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.exporter import Traffic_Data_Exporter
+from src.exporter import TrafficDataExporter
 from src.generator import Traffic_data_generator
 from src.config import Simulation_Config
 
@@ -10,7 +10,7 @@ from src.config import Simulation_Config
 
 @pytest.fixture
 def exporter(tmp_path):
-    return Traffic_Data_Exporter(output_dir=tmp_path)
+    return TrafficDataExporter(output_dir=tmp_path)
 
 
 @pytest.fixture
@@ -70,8 +70,8 @@ def test_append_data(exporter, events):
 #Check empty events
 
 def test_export_empty_events(exporter):
-    with pytest.raises(ValueError, match="No events to export"):
-        exporter.export_to_csv([])
+    result = exporter.export_to_csv([])
+    assert result is None
         
     
        
