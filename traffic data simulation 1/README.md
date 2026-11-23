@@ -1,6 +1,6 @@
 # Real-Time Traffic Analytics Platform
 
-A complete end-to-end distributed data streaming pipeline that simulates urban vehicular traffic, ingests high-throughput events via Apache Kafka, and computes real-time windowed aggregations and anomaly alerts using PySpark Structured Streaming.
+An end-to-end local distributed data engineering pipeline simulating urban traffic, streaming telemetry through Apache Kafka, computing live KPIs and anomaly alerts via PySpark Structured Streaming, and persisting structured Medallion layers into a MinIO Data Lake with a DuckDB/FastAPI access layer.
 
 ---
 
@@ -18,20 +18,27 @@ flowchart LR
 
     subgraph Stage3 ["Stage 3: Stream Analytics (PySpark)"]
         KAFKA -->|ReadStream| SPARK["Spark Structured Streaming\n(spark-streaming container)"]
-        SPARK -->|Raw Archive| BRONZE[("Bronze Layer\ndata/bronze/")]
-        SPARK -->|1-Min Aggregations| GOLD[("Gold Layer (Parquet)\ndata/gold/")]
-        SPARK -->|Anomalies| ALERTS[("Alerts (JSON)\ndata/alerts/")]
         SPARK -->|Publish Alerts| KAFKA
     end
 
-    subgraph Stage4 ["Stage 4: Monitoring & Downstream"]
-        DASH["Unified Dashboard\n(dashboard.py)"] -->|Inspects| KAFKA
-        DASH -->|Reads| BRONZE
-        DASH -->|Reads| GOLD
-        DASH -->|Reads| ALERTS
+    subgraph Stage4 ["Stage 4: Data Lake Storage (MinIO + DuckDB)"]
+        MINIO[("MinIO S3 Data Lake\nBucket: traffic-lake\nBronze | Silver | Gold | Alerts\nAPI :9000 | UI :9001")]
+        API["lake-api\nFastAPI + DuckDB\nREST Access :8000"]
+        MINIO -->|S3 Parquet Scans| API
+    end
+
+    subgraph Downstream ["Stages 5 & 6 (Ready to Plug In)"]
+        PBI["Stage 5: Power BI / BI Tool\n(Web Connector / S3)"]
+        DASH["Unified Dashboard\n(dashboard.py)"]
+        ALERTS_APP["Stage 6: Alert Consumers\n(Kafka + Webhook)"]
     end
 
     PROD --> KAFKA
+    SPARK -->|"s3a://traffic-lake/*"| MINIO
+    API -->|"HTTP JSON / CSV"| PBI
+    MINIO --> DASH
+    KAFKA --> DASH
+    KAFKA --> ALERTS_APP
 ```
 
 ---
@@ -39,27 +46,25 @@ flowchart LR
 ## Pipeline Components
 
 ### 1. Traffic Simulator (`src/`)
-- Generates realistic vehicle sensor telemetry across multiple road segments (`Road_A` through `Road_G`).
-- Simulates four dynamic traffic patterns: **Normal**, **Increasing Traffic**, **Heavy Traffic**, and **Clearing**.
-- Enforces strict schema validation (types, boundaries, UUIDs) and exports local CSV backups.
-- Publishes serialized events to Kafka topic `traffic-events`.
+- Generates realistic vehicle sensor telemetry across seven road segments (`Road_A` – `Road_G`).
+- Simulates four traffic scenarios: **Normal**, **Increasing Traffic**, **Heavy Traffic**, and **Clearing**.
+- Validates schema boundaries, archives local CSV backups (`data/traffic_events.csv`), and produces JSON events to Kafka topic `traffic-events`.
 
 ### 2. Kafka Message Broker (`docker-compose.yml`)
-- Runs **Apache Kafka** in KRaft mode (no ZooKeeper dependency).
-- Configured with dual listeners:
-  - `localhost:9092`: Accessible to host Python applications (Simulator, Dashboard).
-  - `kafka-local:29092`: Accessible to Docker containers on the internal bridge network.
-- Automated topic provisioning via `kafka-init` for `traffic-events` and `traffic-alerts`.
+- Runs **Apache Kafka** in KRaft mode with dual listeners (`localhost:9092` for host scripts, `kafka-local:29092` for internal Docker containers).
+- `kafka-init` automatically provisions `traffic-events` and `traffic-alerts` on startup.
 
 ### 3. Stream Analytics Engine (`streaming/`)
-Implements the Medallion Architecture using PySpark Structured Streaming:
-- **Bronze Layer (`data/bronze/`)**: Preserves the exact raw string payload alongside Kafka metadata (partition, offset, ingest timestamp), partitioned by `ingest_date=YYYY-MM-DD`.
-- **Silver Layer (In-Memory)**: Parses JSON with schema enforcement, converts ISO strings to event timestamps, and defensively filters corrupt/null records.
-- **Gold Layer (`data/gold/`)**: Computes 1-minute tumbling window aggregations with a 2-minute watermark delay, computing vehicle counts, speed statistics (avg, min, max), unique vehicle estimates, and vehicle class breakdowns saved in **Parquet** format.
-- **Anomaly Detection (`data/alerts/`)**: Evaluates real-time events and writes alerts to both local JSON storage and Kafka topic `traffic-alerts`:
-  - **Congestion**: Average speed < 25 km/h with > 10 vehicles in a 1-minute window.
-  - **High Speed**: Speed > 120 km/h (`WARNING`) and > 160 km/h (`CRITICAL`).
-  - **Near Standstill**: Speed < 5 km/h for motorized vehicles (excludes bicycles).
+Runs 9 concurrent PySpark Structured Streaming queries (with Hadoop `hadoop-aws:3.3.4` S3A integration):
+- **Bronze Stream**: Writes raw JSON payloads with Kafka partition/offset metadata to `s3a://traffic-lake/bronze/ingest_date=YYYY-MM-DD/`.
+- **Silver Stream**: Parses, validates, casts types, filters malformed records, and persists cleaned telemetry Parquet to `s3a://traffic-lake/silver/event_date=YYYY-MM-DD/`.
+- **Gold Stream**: Aggregates 1-minute tumbling windows (2-minute watermark) per road into Snappy Parquet at `s3a://traffic-lake/gold/window_date=YYYY-MM-DD/`.
+- **Anomaly Dual-Sink Streams (6 queries)**: Detects **Congestion**, **High Speed** (`WARNING`/`CRITICAL`), and **Near Standstill** (excluding bicycles), publishing simultaneously to `s3a://traffic-lake/alerts/{type}/` and Kafka topic `traffic-alerts`.
+
+### 4. Local Data Lake & Access Layer (`minio`, `minio-init`, `datalake/`, `lake-api`)
+- **`minio-datalake`**: S3-compatible object storage (ADLS Gen2 local equivalent) using `ghcr.io/coollabsio/minio:latest` with persistent `minio-data` volume and Web Console UI on port `9001`.
+- **`minio-init`**: Provisioner container (`cgr.dev/chainguard/minio-client:latest-dev`) that creates the `traffic-lake` bucket and a least-privilege read-only IAM account (`bi_reader`) for BI consumers.
+- **`lake-api` (`datalake/`)**: Lightweight FastAPI + DuckDB SQL microservice exposing zero-copy Parquet queries over HTTP (`http://localhost:8000`, Swagger UI at `/docs`) for Stage 5 (Power BI) and Stage 6 (Alerts).
 
 ---
 
@@ -67,164 +72,161 @@ Implements the Medallion Architecture using PySpark Structured Streaming:
 
 ```text
 traffic data simulation 1/
-├── docker-compose.yml       # Kafka, topic init, and Spark streaming services
-├── Dockerfile.spark         # PySpark container image with Kafka SQL connector
-├── dashboard.py             # Unified CLI dashboard for inspecting all pipeline stages
-├── main.py                  # Simulator entry point (produces to CSV & Kafka)
-├── requirements.txt         # Host Python dependencies
-├── data/                    # Generated data and outputs (git-ignored)
-│   ├── traffic_events.csv   # Simulator CSV output
-│   ├── bronze/              # Raw ingested JSON partitioned by date
-│   ├── gold/                # Aggregated 1-minute traffic KPIs in Parquet
-│   ├── alerts/              # Detected anomaly JSONs (congestion, high_speed, standstill)
-│   └── checkpoints/         # Spark Structured Streaming state checkpoints
-├── src/                     # Traffic generator and validator source code
-│   ├── config.py            # Simulation parameters and scenarios
-│   ├── generator.py         # Vehicle fleet and event generation logic
-│   ├── validator.py         # Data quality and schema validation
-│   ├── exporter.py          # Local CSV file exporter
-│   └── producer.py          # Kafka event producer
-├── streaming/               # Stream analytics engine (runs inside Spark container)
-│   ├── schemas.py           # StructType schema and domain constants
-│   ├── spark_config.py      # Thresholds, paths, and SparkSession factory
-│   ├── bronze_stream.py     # Bronze layer raw ingest stream
-│   ├── silver_gold_stream.py# Silver parsing and Gold windowed Parquet stream
-│   ├── alert_stream.py      # Congestion, high-speed, and standstill alert streams
-│   ├── stream_processor.py  # Orchestrator running all 8 streaming queries
-│   └── view_gold.py         # In-container Parquet/JSON viewer script
-└── tests/                   # Automated unit test suite
+├── docker-compose.yml        # Kafka, MinIO, Provisioners, Spark Streaming, Lake API
+├── Dockerfile.spark          # PySpark 3.4.0 image with Kafka + Hadoop S3A connectors
+├── Dockerfile.lake-api       # Lightweight FastAPI + DuckDB SQL-over-S3 service
+├── dashboard.py              # Unified CLI dashboard across Kafka, Simulator & MinIO
+├── main.py                   # Simulator entry point
+├── requirements.txt          # Host Python dependencies
+├── data/                     # Host CSV output & Spark checkpoints (git-ignored)
+├── src/                      # Simulator, validator, exporter, Kafka producer
+├── streaming/                # PySpark Structured Streaming modules
+│   ├── schemas.py
+│   ├── spark_config.py
+│   ├── bronze_stream.py
+│   ├── silver_gold_stream.py
+│   ├── alert_stream.py
+│   ├── stream_processor.py
+│   └── view_gold.py
+├── datalake/                 # Data Lake governance client & DuckDB REST API
+│   ├── lake_client.py
+│   ├── query_engine.py
+│   └── api.py
+└── tests/                    # Automated unit test suite
     ├── test_generator.py
     ├── test_validator.py
     ├── test_exporter.py
-    └── test_streaming.py    # PySpark streaming logic unit tests
+    ├── test_streaming.py
+    └── test_datalake.py
 ```
 
 ---
 
-## Prerequisites
+## Service Endpoints & Credentials
 
-1. **Docker Desktop**: Installed and running.
-2. **Python 3.10+**: Installed on your host machine.
+| Service | Host URL | Docker Internal URL | Credentials |
+|---|---|---|---|
+| **Kafka Broker** | `localhost:9092` | `kafka-local:29092` | — |
+| **MinIO S3 API** | `http://localhost:9000` | `http://minio-datalake:9000` | Admin: `minioadmin` / `minioadmin123` |
+| **MinIO Web Console** | `http://localhost:9001` | — | Admin: `minioadmin` / `minioadmin123` |
+| **BI Read-Only User** | `http://localhost:9000` | `http://minio-datalake:9000` | `bi_reader` / `bi_reader_pass` |
+| **Data Lake REST API** | `http://localhost:8000` | `http://datalake-api:8000` | Interactive docs: `/docs` |
 
 ---
 
 ## Quickstart Guide
 
-### 1. Install Host Dependencies
+### 1. Prerequisites
+- **Docker Desktop** installed and running
+- **Python 3.10+** installed on host
+
+### 2. Install Host Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-*(Core dependencies: `pandas`, `pyarrow`, `kafka-python-ng`, `pytest`)*
-
-### 2. Start Infrastructure & Streaming Engine
+### 3. Start the Full 4-Stage Stack
 
 From the project root directory:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-Verify that all containers are healthy:
+Verify all 6 services started cleanly:
 
 ```bash
-docker compose ps
+docker compose ps -a
 ```
 
-You should see:
-- `kafka-local` (Up, healthy)
-- `kafka-init` (Exited 0 - topics created)
-- `spark-streaming` (Up - all 8 queries active)
+Expected status: `kafka-local` (healthy), `kafka-init` (Exited 0), `minio-datalake` (healthy), `minio-init` (Exited 0), `spark-streaming` (Up), `datalake-api` (Up).
 
-### 3. Start the Traffic Simulator
-
-In a terminal, start generating traffic events:
+### 4. Start the Traffic Simulator
 
 ```bash
 python main.py
 ```
 
-Events will stream continuously to Kafka topic `traffic-events`. Press `Ctrl + C` at any time to stop.
+> **Watermark Note:** Bronze JSON and Silver Parquet appear within ~30 seconds. Gold 1-minute windows use a 2-minute watermark in `append` mode, so let `main.py` run for ~3 minutes of simulated time before Gold Parquet rows commit to MinIO.
 
-### 4. Monitor the Pipeline Live
-
-Open a second terminal to view live statistics across all 5 stages:
+### 5. Monitor & Inspect Data Lake Outputs
 
 ```bash
-# View complete status across all stages
+# Unified CLI Dashboard (queries Kafka + MinIO directly)
 python dashboard.py
 
-# Live watch mode (auto-refreshes every 3 seconds)
+# Live auto-refreshing monitor
 python dashboard.py --watch --interval 3
 
-# Inspect a single stage
+# Inspect a single layer
+python dashboard.py --stage datalake
 python dashboard.py --stage gold
-python dashboard.py --stage alerts
 ```
 
-### 5. Alternative: Inspect Inside Docker
-
-You can also run Spark's internal output viewer directly within the container:
-
-```bash
-docker exec spark-streaming /opt/spark/bin/spark-submit streaming/view_gold.py
-```
-
-To consume raw Kafka alerts:
-
-```bash
-docker exec -it kafka-local /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic traffic-alerts --from-beginning
-```
+- **MinIO Web Console**: `http://localhost:9001` (`minioadmin` / `minioadmin123`) → browse bucket `traffic-lake`.
+- **Data Lake REST API (Swagger UI)**: `http://localhost:8000/docs`.
+- **Inspect via Spark inside container**:
+  ```bash
+  docker exec spark-streaming /opt/spark/bin/spark-submit streaming/view_gold.py
+  ```
 
 ---
 
-## Running Automated Tests
+## Connecting Downstream Stages (Handoff Guide)
 
-Run the full test suite using `pytest`:
+### Stage 5 — Power BI Desktop
+1. Open Power BI Desktop → **Get Data → Web**.
+2. Connect directly to any live CSV or JSON endpoint served by `lake-api`:
+   - Gold 1-minute road windows: `http://localhost:8000/gold/windows?format=csv`
+   - Per-road KPI summary: `http://localhost:8000/gold/summary?format=csv`
+   - Anomaly alerts table: `http://localhost:8000/alerts?format=csv`
+3. Alternatively, connect directly to MinIO S3 (`http://localhost:9000`, bucket `traffic-lake`) using the read-only credentials `bi_reader` / `bi_reader_pass`.
 
-```bash
-pytest -v
-```
-
-All 20 simulator, validation, and exporter tests will run. PySpark streaming unit tests in `tests/test_streaming.py` run in batch mode using synthetic mock DataFrames.
-
----
-
-## Stopping the System
-
-To stop the containers:
-
-```bash
-docker compose down
-```
-
-> Output datasets in `data/` and Kafka volumes are preserved across restarts. To reset the pipeline from scratch, stop the containers and delete the contents of `data/`.
+### Stage 6 — Alerts & Integration
+- **Real-time push**: Subscribe a consumer to Kafka topic `traffic-alerts` on `localhost:9092` (host) or `kafka-local:29092` (Docker).
+- **HTTP polling / audit**: Query `GET http://localhost:8000/alerts?severity=CRITICAL` or read JSON files under `s3://traffic-lake/alerts/`.
 
 ---
 
 ## Output Data Schemas
 
-### Gold Layer (`data/gold/*.parquet`)
-Aggregated over 1-minute tumbling windows on event time:
+### Gold Layer (`s3a://traffic-lake/gold/window_date=YYYY-MM-DD/*.parquet`)
 
 | Column | Type | Description |
 |---|---|---|
-| `road` | String | Monitored road segment (`Road_A` – `Road_G`) |
-| `window_start` | Timestamp | Window start time |
-| `window_end` | Timestamp | Window end time |
+| `road` | String | Road segment (`Road_A` – `Road_G`) |
+| `window_start` / `window_end` | Timestamp | 1-minute tumbling window bounds |
 | `vehicle_count` | Long | Total observations in window |
-| `avg_speed` | Double | Mean speed (km/h) |
-| `min_speed` | Double | Minimum observed speed |
-| `max_speed` | Double | Maximum observed speed |
+| `avg_speed` / `min_speed` / `max_speed` | Double | Speed KPIs (km/h) |
 | `unique_vehicles` | Long | Estimated distinct vehicles |
-| `car_count` | Long | Passenger cars |
-| `truck_count` | Long | Freight trucks |
-| `bus_count` | Long | Transit buses |
-| `motorcycle_count` | Long | Motorcycles |
-| `bicycle_count` | Long | Bicycles |
+| `car_count` / `truck_count` / `bus_count` / `motorcycle_count` / `bicycle_count` | Long | Breakdown by vehicle class |
+| `window_date` | String | Hive partition date (`YYYY-MM-DD`) |
 
-### Anomaly Alerts (`data/alerts/` & Kafka `traffic-alerts`)
-- **Congestion Alert**: Triggered when `avg_speed < 25.0 km/h` and `vehicle_count > 10`.
-- **High Speed Alert**: Triggered when individual vehicle `speed > 120.0 km/h` (`WARNING`) or `> 160.0 km/h` (`CRITICAL`).
-- **Near Standstill Alert**: Triggered when motorized vehicle `speed < 5.0 km/h`.
+### Anomaly Alerts (`s3a://traffic-lake/alerts/{type}/` & Kafka `traffic-alerts`)
+- **Congestion**: `avg_speed < 25.0 km/h` AND `vehicle_count > 10` (`severity: HIGH`).
+- **High Speed**: `speed > 120.0 km/h` (`WARNING`) or `> 160.0 km/h` (`CRITICAL`).
+- **Near Standstill**: Motorized vehicle `speed < 5.0 km/h` (`severity: WARNING`, excludes bicycles).
+
+---
+
+## Running Tests & Resetting
+
+Run all automated tests:
+
+```bash
+pytest -v
+```
+
+Stop containers (volumes and Data Lake objects persist across restarts):
+
+```bash
+docker compose down
+```
+
+Full clean reset (wipes MinIO bucket, Kafka topics, and Spark checkpoints together — **always reset both MinIO and `data/checkpoints` together** so Spark's `_spark_metadata` batch IDs stay in sync):
+
+```bash
+docker compose down -v
+# Then delete data/checkpoints before restarting
+```

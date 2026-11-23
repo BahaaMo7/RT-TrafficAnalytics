@@ -117,6 +117,7 @@ def test_silver_dataframe_parsing(spark):
     assert row["vehicle_type"] == "Car"
     assert row["speed"] == 65.5
     assert row["event_timestamp"] is not None
+    assert row["event_date"] == "2026-11-06"
 
 
 def test_gold_aggregation_metrics(spark):
@@ -142,6 +143,7 @@ def test_gold_aggregation_metrics(spark):
     assert result["truck_count"] == 5
     assert result["min_speed"] == 60.0
     assert result["max_speed"] == 78.0
+    assert result["window_date"] == "2026-11-06"
 
 
 def test_congestion_alert_detection(spark):

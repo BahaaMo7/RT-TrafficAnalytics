@@ -16,6 +16,7 @@ from streaming.bronze_stream import start_bronze_stream
 from streaming.silver_gold_stream import (
     build_silver_dataframe,
     start_gold_stream,
+    start_silver_stream,
 )
 from streaming.spark_config import (
     ALERT_TOPIC,
@@ -23,7 +24,10 @@ from streaming.spark_config import (
     GOLD_PATH,
     INPUT_TOPIC,
     KAFKA_BOOTSTRAP,
+    MINIO_ENDPOINT,
     PRINT_CONSOLE_STREAM,
+    SILVER_PATH,
+    STORAGE_BACKEND,
     TRIGGER_INTERVAL,
     create_spark_session,
 )
@@ -36,7 +40,11 @@ def main():
     print(f"  Kafka Broker        : {KAFKA_BOOTSTRAP}")
     print(f"  Input Topic         : {INPUT_TOPIC}")
     print(f"  Alert Topic         : {ALERT_TOPIC}")
+    print(f"  Storage Backend     : {STORAGE_BACKEND}")
+    if STORAGE_BACKEND == "minio":
+        print(f"  MinIO Endpoint      : {MINIO_ENDPOINT}")
     print(f"  Bronze Output (Raw) : {BRONZE_PATH}")
+    print(f"  Silver Output       : {SILVER_PATH}")
     print(f"  Gold Output (KPIs)  : {GOLD_PATH}")
     print("=" * 70)
 
@@ -55,19 +63,22 @@ def main():
 
     active_queries = []
 
-    print("[1/5] Launching Bronze stream (Raw JSON)...")
+    print("[1/6] Launching Bronze stream (Raw JSON)...")
     active_queries.append(start_bronze_stream(raw_kafka_df))
 
-    print("[2/5] Launching Gold stream (Aggregated KPIs to Parquet)...")
+    print("[2/6] Launching Silver stream (Cleaned Parquet)...")
+    active_queries.append(start_silver_stream(silver_df))
+
+    print("[3/6] Launching Gold stream (Aggregated KPIs to Parquet)...")
     active_queries.append(start_gold_stream(silver_df))
 
-    print("[3/5] Launching Congestion detection alert stream...")
+    print("[4/6] Launching Congestion detection alert stream...")
     active_queries.extend(start_congestion_alerts(silver_df, enable_kafka=True))
 
-    print("[4/5] Launching High-speed anomaly alert stream...")
+    print("[5/6] Launching High-speed anomaly alert stream...")
     active_queries.extend(start_high_speed_alerts(silver_df, enable_kafka=True))
 
-    print("[5/5] Launching Near-standstill anomaly alert stream...")
+    print("[6/6] Launching Near-standstill anomaly alert stream...")
     active_queries.extend(start_standstill_alerts(silver_df, enable_kafka=True))
 
     if PRINT_CONSOLE_STREAM:

@@ -5,6 +5,7 @@ from pyspark.sql.functions import (
     col,
     count,
     current_timestamp,
+    date_format,
     from_json,
     lit,
     max as spark_max,
@@ -21,6 +22,8 @@ from streaming.schemas import TRAFFIC_EVENT_SCHEMA
 from streaming.spark_config import (
     GOLD_CHECKPOINT,
     GOLD_PATH,
+    SILVER_CHECKPOINT,
+    SILVER_PATH,
     TRIGGER_INTERVAL,
     WATERMARK_DELAY,
     WINDOW_DURATION,
@@ -42,11 +45,23 @@ def build_silver_dataframe(raw_kafka_df: DataFrame) -> DataFrame:
         current_timestamp().alias("processed_at"),
     )
 
-    return parsed.filter(
+    valid = parsed.filter(
         col("event_id").isNotNull()
         & col("event_timestamp").isNotNull()
         & col("road").isNotNull()
         & col("speed").isNotNull()
+    )
+    return valid.withColumn("event_date", date_format(col("event_timestamp"), "yyyy-MM-dd"))
+
+
+def start_silver_stream(silver_df: DataFrame) -> StreamingQuery:
+    return (
+        silver_df.writeStream.format("parquet")
+        .outputMode("append")
+        .trigger(processingTime=TRIGGER_INTERVAL)
+        .option("checkpointLocation", SILVER_CHECKPOINT)
+        .partitionBy("event_date")
+        .start(SILVER_PATH)
     )
 
 
@@ -84,6 +99,7 @@ def build_gold_dataframe(silver_df: DataFrame) -> DataFrame:
             col("bus_count"),
             col("motorcycle_count"),
             col("bicycle_count"),
+            date_format(col("window.start"), "yyyy-MM-dd").alias("window_date"),
         )
     )
 
@@ -96,5 +112,6 @@ def start_gold_stream(silver_df: DataFrame) -> StreamingQuery:
         .outputMode("append")
         .trigger(processingTime=TRIGGER_INTERVAL)
         .option("checkpointLocation", GOLD_CHECKPOINT)
+        .partitionBy("window_date")
         .start(GOLD_PATH)
     )

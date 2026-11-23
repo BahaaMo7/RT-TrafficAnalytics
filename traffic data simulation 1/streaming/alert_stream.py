@@ -1,4 +1,3 @@
-import os
 from typing import List
 from pyspark.sql import DataFrame
 from pyspark.sql.functions import (
@@ -30,6 +29,7 @@ from streaming.spark_config import (
     TRIGGER_INTERVAL,
     WATERMARK_DELAY,
     WINDOW_DURATION,
+    join_storage_path,
 )
 
 
@@ -109,7 +109,7 @@ def _start_dual_sinks(
 ) -> List[StreamingQuery]:
     queries: List[StreamingQuery] = []
 
-    file_path = os.path.join(ALERTS_PATH, subfolder_name)
+    file_path = join_storage_path(ALERTS_PATH, subfolder_name)
     file_checkpoint = f"{checkpoint_base}_file"
     file_query = (
         alert_df.writeStream.format("json")
