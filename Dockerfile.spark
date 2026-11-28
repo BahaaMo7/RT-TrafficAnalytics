@@ -1,0 +1,12 @@
+FROM apache/spark-py:latest
+
+USER root
+
+WORKDIR /app
+
+RUN mkdir -p /app/data /root/.ivy2 && chmod -R 777 /app/data /root/.ivy2
+
+CMD ["/opt/spark/bin/spark-submit", \
+     "--master", "local[*]", \
+     "--packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.4.0,org.apache.hadoop:hadoop-aws:3.3.4", \
+     "streaming/stream_processor.py"]
