@@ -1,5 +1,8 @@
 from datetime import date, datetime
 import math
+import os
+import tempfile
+from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
 from datalake.lake_client import DataLakeClient
@@ -8,6 +11,15 @@ try:
     import duckdb
 except ImportError:
     duckdb = None
+
+
+CACHE_DIR = os.path.join(tempfile.gettempdir(), "lake_cache")
+
+
+@contextmanager
+def _cache_ctx():
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    yield CACHE_DIR
 
 
 def _to_json_primitive(val: Any) -> Any:
@@ -38,37 +50,20 @@ class DataLakeQueryEngine:
         self.client = client or DataLakeClient()
         self.use_duckdb = use_duckdb and (duckdb is not None)
 
-    def _connect_duckdb(self):
-        con = duckdb.connect()
-        try:
-            con.execute("LOAD httpfs;")
-        except Exception:
-            con.execute("INSTALL httpfs; LOAD httpfs;")
-
-        raw_endpoint = self.client.endpoint
-        use_ssl = "true" if raw_endpoint.startswith("https://") else "false"
-        host_port = raw_endpoint.replace("https://", "").replace("http://", "").rstrip("/")
-        key_id = self.client.access_key.replace("'", "''")
-        secret = self.client.secret_key.replace("'", "''")
-
-        con.execute(
-            f"""
-            CREATE OR REPLACE SECRET minio_secret (
-                TYPE s3,
-                PROVIDER config,
-                KEY_ID '{key_id}',
-                SECRET '{secret}',
-                ENDPOINT '{host_port}',
-                USE_SSL {use_ssl},
-                URL_STYLE 'path',
-                REGION 'us-east-1'
-            );
-            """
-        )
-        return con
+    def _download_local(self, objs: List[Dict[str, Any]], tmp_dir: str) -> List[str]:
+        """Download objects with boto3 into tmp_dir, keeping the key folder structure
+        (so hive partitions like window_date=... are still detected)."""
+        paths: List[str] = []
+        for obj in objs:
+            local_path = os.path.join(tmp_dir, *obj["key"].split("/"))
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
+            if not (os.path.exists(local_path) and os.path.getsize(local_path) == obj["size"]):
+                self.client.s3.download_file(self.client.bucket, obj["key"], local_path)
+            paths.append(local_path.replace("\\", "/"))
+        return paths
 
     def _query_duckdb(self, sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
-        con = self._connect_duckdb()
+        con = duckdb.connect()
         try:
             cursor = con.execute(sql, params or [])
             columns = [desc[0] for desc in cursor.description]
@@ -83,18 +78,19 @@ class DataLakeQueryEngine:
             return []
 
         if self.use_duckdb:
-            uris = _sql_uri_list([o["uri"] for o in objs])
-            where_clause = "WHERE road = ?" if road else ""
-            params: List[Any] = [road] if road else []
-            params.append(limit)
-            sql = f"""
-                SELECT *
-                FROM read_parquet({uris}, hive_partitioning=true)
-                {where_clause}
-                ORDER BY window_start DESC
-                LIMIT ?
-            """
-            return self._query_duckdb(sql, params)
+            with _cache_ctx() as tmp:
+                uris = _sql_uri_list(self._download_local(objs, tmp))
+                where_clause = "WHERE road = ?" if road else ""
+                params: List[Any] = [road] if road else []
+                params.append(limit)
+                sql = f"""
+                    SELECT *
+                    FROM read_parquet({uris}, hive_partitioning=true)
+                    {where_clause}
+                    ORDER BY window_start DESC
+                    LIMIT ?
+                """
+                return self._query_duckdb(sql, params)
 
         df = self.client.read_parquet_dataframe("gold/")
         if df.empty:
@@ -111,25 +107,26 @@ class DataLakeQueryEngine:
             return []
 
         if self.use_duckdb:
-            uris = _sql_uri_list([o["uri"] for o in objs])
-            sql = f"""
-                SELECT
-                    road,
-                    CAST(COUNT(*) AS BIGINT) AS windows_count,
-                    CAST(SUM(vehicle_count) AS BIGINT) AS total_vehicles,
-                    ROUND(AVG(avg_speed), 1) AS avg_speed,
-                    ROUND(MIN(min_speed), 1) AS min_speed,
-                    ROUND(MAX(max_speed), 1) AS max_speed,
-                    CAST(SUM(car_count) AS BIGINT) AS total_cars,
-                    CAST(SUM(truck_count) AS BIGINT) AS total_trucks,
-                    CAST(SUM(bus_count) AS BIGINT) AS total_buses,
-                    CAST(SUM(motorcycle_count) AS BIGINT) AS total_motorcycles,
-                    CAST(SUM(bicycle_count) AS BIGINT) AS total_bicycles
-                FROM read_parquet({uris}, hive_partitioning=true)
-                GROUP BY road
-                ORDER BY road ASC
-            """
-            return self._query_duckdb(sql)
+            with _cache_ctx() as tmp:
+                uris = _sql_uri_list(self._download_local(objs, tmp))
+                sql = f"""
+                    SELECT
+                        road,
+                        CAST(COUNT(*) AS BIGINT) AS windows_count,
+                        CAST(SUM(vehicle_count) AS BIGINT) AS total_vehicles,
+                        ROUND(AVG(avg_speed), 1) AS avg_speed,
+                        ROUND(MIN(min_speed), 1) AS min_speed,
+                        ROUND(MAX(max_speed), 1) AS max_speed,
+                        CAST(SUM(car_count) AS BIGINT) AS total_cars,
+                        CAST(SUM(truck_count) AS BIGINT) AS total_trucks,
+                        CAST(SUM(bus_count) AS BIGINT) AS total_buses,
+                        CAST(SUM(motorcycle_count) AS BIGINT) AS total_motorcycles,
+                        CAST(SUM(bicycle_count) AS BIGINT) AS total_bicycles
+                    FROM read_parquet({uris}, hive_partitioning=true)
+                    GROUP BY road
+                    ORDER BY road ASC
+                """
+                return self._query_duckdb(sql)
 
         df = self.client.read_parquet_dataframe("gold/")
         if df.empty:
@@ -166,25 +163,26 @@ class DataLakeQueryEngine:
             return []
 
         if self.use_duckdb:
-            uris = _sql_uri_list([o["uri"] for o in objs])
-            clauses: List[str] = []
-            params: List[Any] = []
-            if road:
-                clauses.append("road = ?")
-                params.append(road)
-            if vehicle_type:
-                clauses.append("vehicle_type = ?")
-                params.append(vehicle_type)
-            where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-            params.append(limit)
-            sql = f"""
-                SELECT *
-                FROM read_parquet({uris}, hive_partitioning=true)
-                {where_clause}
-                ORDER BY event_timestamp DESC
-                LIMIT ?
-            """
-            return self._query_duckdb(sql, params)
+            with _cache_ctx() as tmp:
+                uris = _sql_uri_list(self._download_local(objs, tmp))
+                clauses: List[str] = []
+                params: List[Any] = []
+                if road:
+                    clauses.append("road = ?")
+                    params.append(road)
+                if vehicle_type:
+                    clauses.append("vehicle_type = ?")
+                    params.append(vehicle_type)
+                where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+                params.append(limit)
+                sql = f"""
+                    SELECT *
+                    FROM read_parquet({uris}, hive_partitioning=true)
+                    {where_clause}
+                    ORDER BY event_timestamp DESC
+                    LIMIT ?
+                """
+                return self._query_duckdb(sql, params)
 
         df = self.client.read_parquet_dataframe("silver/")
         if df.empty:
@@ -220,9 +218,10 @@ class DataLakeQueryEngine:
             if not objs:
                 continue
             if self.use_duckdb:
-                uris = _sql_uri_list([o["uri"] for o in objs])
-                sql = f"SELECT * FROM read_json_auto({uris}, union_by_name=true)"
-                rows = self._query_duckdb(sql)
+                with _cache_ctx() as tmp:
+                    uris = _sql_uri_list(self._download_local(objs, tmp))
+                    sql = f"SELECT * FROM read_json_auto({uris}, union_by_name=true)"
+                    rows = self._query_duckdb(sql)
             else:
                 rows = _normalize_records(self.client.read_json_records(prefix))
             all_alerts.extend(rows)
