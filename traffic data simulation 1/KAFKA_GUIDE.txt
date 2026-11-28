@@ -1,0 +1,34 @@
+KAFKA GUIDE - HOW TO RUN THE PROJECT LOCALLY
+ 
+Before you start: install Python and Docker Desktop, and open Docker Desktop.
+ 
+1) INSTALL LIBRARIES
+   pip install pandas pytest kafka-python
+ 
+2) START KAFKA
+   cd kafka-local
+   docker compose up -d
+   cd ..
+   Check: run "docker ps" and look for kafka-local.
+ 
+3) CREATE THE TOPIC (only once)
+   docker exec -it kafka-local /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic traffic-events --partitions 1 --replication-factor 1
+   Check: "Created topic traffic-events." (If it already exists, that's fine.)
+ 
+4) TEST THE CONNECTION
+   python kafka_check.py
+   Check: you see "Message sent!" and "Received: ..."
+ 
+5) RUN THE PROJECT (two terminals, both in the folder that contains main.py)
+   Terminal 1:  python consumer.py
+   Terminal 2:  python main.py
+   Wait 15-20 seconds. Events appear in Terminal 1.
+   Stop with Ctrl+C (Terminal 2 first, then Terminal 1).
+ 
+PROBLEMS?
+   NoBrokersAvailable  -> Docker is not running. Open Docker Desktop, then: docker start kafka-local
+   Consumer shows nothing -> wait 20 seconds, events come in groups of 5.
+   "Topic already exists" -> ignore it.
+ 
+STOP KAFKA WHEN DONE
+   docker stop kafka-local
