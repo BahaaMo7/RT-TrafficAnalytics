@@ -1,0 +1,129 @@
+table gold_summary
+	lineageTag: e64e0ee7-953f-43c8-9878-892f56719dfc
+
+	measure 'Total Vehicle' = SUM(gold_summary[total_vehicles])
+		formatString: 0
+		lineageTag: 475ad624-69a8-4946-b845-9b3e1c576aef
+
+	measure 'Most Congested Road' =
+			
+			VAR t = ADDCOLUMNS(VALUES(gold_summary[road]), "s", CALCULATE(AVERAGE(gold_summary[avg_speed])))
+			RETURN MINX(TOPN(1, t, [s], ASC), gold_summary[road])
+		lineageTag: 0112aeb9-9ded-4bf1-9fac-e6164a12c7d9
+
+	measure 'Total Vehicles' = FORMAT(SUM(gold_summary[total_vehicles]), "#,0")
+		lineageTag: 0cb93b35-f427-4d93-897e-0bd1b7c968ef
+
+	column road
+		dataType: string
+		lineageTag: 08e4ccf1-4805-4d3e-800f-b0d5e1276dde
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column windows_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 5f94d484-8b01-4b41-8e5e-d3b2e8a70ae7
+		summarizeBy: sum
+		sourceColumn: windows_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_vehicles
+		dataType: int64
+		formatString: 0
+		lineageTag: c3340d03-c175-4b63-900d-6f6f3fb4e960
+		summarizeBy: sum
+		sourceColumn: total_vehicles
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_speed
+		dataType: double
+		lineageTag: c8d9510f-9db3-4376-b4c8-b0761918e47b
+		summarizeBy: sum
+		sourceColumn: avg_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column min_speed
+		dataType: double
+		lineageTag: 05f8943f-93cc-4485-9ebb-059b918d305b
+		summarizeBy: sum
+		sourceColumn: min_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column max_speed
+		dataType: double
+		lineageTag: 7cab0c1c-a6ce-4974-9019-9de2bec31960
+		summarizeBy: sum
+		sourceColumn: max_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column total_cars
+		dataType: int64
+		formatString: 0
+		lineageTag: 9bb3bcac-f06c-4766-9452-75b5c82528f0
+		summarizeBy: sum
+		sourceColumn: total_cars
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_trucks
+		dataType: int64
+		formatString: 0
+		lineageTag: 6b9f6bbb-fa94-4025-afd4-74b721f034cb
+		summarizeBy: sum
+		sourceColumn: total_trucks
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_buses
+		dataType: int64
+		formatString: 0
+		lineageTag: a0e2d936-0fc7-4bfe-9164-55bf588b557f
+		summarizeBy: sum
+		sourceColumn: total_buses
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_motorcycles
+		dataType: int64
+		formatString: 0
+		lineageTag: be93a0f6-f7b9-4461-a683-2e0dc3b19422
+		summarizeBy: sum
+		sourceColumn: total_motorcycles
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_bicycles
+		dataType: int64
+		formatString: 0
+		lineageTag: e490069f-91dd-4fdc-a91e-869002b6d954
+		summarizeBy: sum
+		sourceColumn: total_bicycles
+
+		annotation SummarizationSetBy = Automatic
+
+	partition gold_summary = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents("http://localhost:8000/gold/summary?format=csv"),[Delimiter=",", Columns=11, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"road", type text}, {"windows_count", Int64.Type}, {"total_vehicles", Int64.Type}, {"avg_speed", type number}, {"min_speed", type number}, {"max_speed", type number}, {"total_cars", Int64.Type}, {"total_trucks", Int64.Type}, {"total_buses", Int64.Type}, {"total_motorcycles", Int64.Type}, {"total_bicycles", Int64.Type}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

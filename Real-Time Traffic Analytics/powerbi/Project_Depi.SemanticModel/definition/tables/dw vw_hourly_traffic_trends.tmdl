@@ -1,0 +1,85 @@
+table 'dw vw_hourly_traffic_trends'
+	lineageTag: 88a02d44-c4fb-4ff6-bd4a-a3fb012a8d77
+
+	column road
+		dataType: string
+		lineageTag: aeeb608f-c523-4256-ad41-5d5632d34b33
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column full_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 6e8df9eb-ce25-410b-a4dd-bf4e93e6e8b3
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column hour
+		dataType: int64
+		formatString: 0
+		lineageTag: 866cb3f7-1680-4a35-8e18-2fd494b9652b
+		summarizeBy: none
+		sourceColumn: hour
+
+		annotation SummarizationSetBy = User
+
+	column time_of_day_bucket
+		dataType: string
+		lineageTag: c9ecd4f5-c321-40f9-9bef-711da4d92a58
+		summarizeBy: none
+		sourceColumn: time_of_day_bucket
+
+		annotation SummarizationSetBy = Automatic
+
+	column windows_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 71af7ed9-59b1-4b09-a0b7-2d7388c4b38e
+		summarizeBy: sum
+		sourceColumn: windows_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_vehicles
+		dataType: int64
+		formatString: 0
+		lineageTag: 635b45a2-a6ec-4e5c-bcd2-b46467991823
+		summarizeBy: sum
+		sourceColumn: total_vehicles
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_speed
+		dataType: double
+		lineageTag: 5028b650-7a7d-4b12-af22-4184ca01e291
+		summarizeBy: sum
+		sourceColumn: avg_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column congested_windows
+		dataType: int64
+		formatString: 0
+		lineageTag: 4b8ba95c-e0a0-483d-a1b0-0cca6b4e93a5
+		summarizeBy: sum
+		sourceColumn: congested_windows
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dw vw_hourly_traffic_trends' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "traffic_dw"),
+				    dw_vw_hourly_traffic_trends = Source{[Schema="dw",Item="vw_hourly_traffic_trends"]}[Data]
+				in
+				    dw_vw_hourly_traffic_trends
+

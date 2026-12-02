@@ -1,0 +1,17 @@
+table Roads
+	lineageTag: 9a10c20c-4f0a-4805-9730-b8852e0b14ee
+
+	column road
+		lineageTag: 18966006-3671-4a87-bd03-57d0b937b1e6
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: gold_summary[road]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Roads = calculated
+		mode: import
+		source = DISTINCT(gold_summary[road])
+
+	annotation PBI_Id = 803034b4c4e04b30a611aa39984b1ea0
+

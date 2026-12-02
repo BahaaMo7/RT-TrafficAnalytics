@@ -1,0 +1,63 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "8483d8ab3a1ff5a44ade",
+  "position": {
+    "x": 20,
+    "y": 15,
+    "z": 7000,
+    "height": 45,
+    "width": 600,
+    "tabOrder": 7000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": " ",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontFamily": "anthropic-sans, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+                      "fontSize": "16px",
+                      "color": "#0b0b0b"
+                    }
+                  },
+                  {
+                    "value": "Traffic monitoring dashboard",
+                    "textStyle": {
+                      "fontWeight": "bold",
+                      "fontFamily": "anthropic-sans, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+                      "fontSize": "24pt",
+                      "color": "#0b0b0b"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "padding": [
+        {
+          "properties": {
+            "top": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

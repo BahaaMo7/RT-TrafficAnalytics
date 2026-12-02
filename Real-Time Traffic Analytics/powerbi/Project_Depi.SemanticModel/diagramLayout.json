@@ -1,0 +1,152 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 2298.7143484787334,
+            "y": 649.82647429071415
+          },
+          "nodeIndex": "alerts",
+          "nodeLineageTag": "6ee6aaeb-5a9f-4725-9637-2aca006066b6",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 10
+        },
+        {
+          "location": {
+            "x": 1649.7232207501936,
+            "y": 649.51385446353
+          },
+          "nodeIndex": "gold_summary",
+          "nodeLineageTag": "e64e0ee7-953f-43c8-9878-892f56719dfc",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 1982.0953589927408,
+            "y": 636.38044888155025
+          },
+          "nodeIndex": "gold_windows",
+          "nodeLineageTag": "8267ae0c-1e2f-461b-a0cd-f9af02e291b4",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 1971.2608407142036,
+            "y": 231.12357143024903
+          },
+          "nodeIndex": "Roads",
+          "nodeLineageTag": "9a10c20c-4f0a-4805-9730-b8852e0b14ee",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 847.49556877639566,
+            "y": 632.65195545227289
+          },
+          "nodeIndex": "dw dim_road",
+          "nodeLineageTag": "992c2214-ad4c-4812-95b1-dec5e256eb51",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 7
+        },
+        {
+          "location": {
+            "x": 1219.7537816103304,
+            "y": 548.48771286635383
+          },
+          "nodeIndex": "dw vw_gold_summary",
+          "nodeLineageTag": "a73c2098-53a2-48a1-ba2f-981b15f97f4e",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 854.27265656350687,
+            "y": 277.69695238230412
+          },
+          "nodeIndex": "dw vw_gold_windows",
+          "nodeLineageTag": "4e816fd8-e8f7-4f99-a918-b40c78ca8923",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 1099.5502136147379,
+            "y": 903.06786275865306
+          },
+          "nodeIndex": "dw vw_hourly_traffic_trends",
+          "nodeLineageTag": "88a02d44-c4fb-4ff6-bd4a-a3fb012a8d77",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 8
+        },
+        {
+          "location": {
+            "x": 538.98896649016422,
+            "y": 917.24482733057653
+          },
+          "nodeIndex": "dw vw_vehicle_mix",
+          "nodeLineageTag": "f23b15c8-3de7-4408-9cb4-f6efe23c2ef0",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 6
+        },
+        {
+          "location": {
+            "x": 476.48868952452904,
+            "y": 494.6186348093762
+          },
+          "nodeIndex": "dw vw_alerts",
+          "nodeLineageTag": "81ede075-db32-4381-9ebd-3e9807a2cb17",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 9
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 44.905697313103992,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

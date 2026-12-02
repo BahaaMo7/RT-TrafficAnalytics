@@ -1,0 +1,58 @@
+table 'dw dim_road'
+	lineageTag: 992c2214-ad4c-4812-95b1-dec5e256eb51
+
+	column road_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 65077f2e-d4a8-4dd3-a1c9-a8615f3a75b1
+		summarizeBy: none
+		sourceColumn: road_key
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = User
+
+	column road_id
+		dataType: string
+		lineageTag: 953bd0ee-f0b3-4939-b4ea-d8a0e7210395
+		summarizeBy: none
+		sourceColumn: road_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_name
+		dataType: string
+		lineageTag: 4c37d0c1-6f63-4e79-9db3-05240a096c9e
+		summarizeBy: none
+		sourceColumn: road_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column speed_limit_kmh
+		dataType: double
+		lineageTag: af4f7177-46f2-4b95-b2d8-c5ce93d92d39
+		summarizeBy: sum
+		sourceColumn: speed_limit_kmh
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column road_category
+		dataType: string
+		lineageTag: ff1426b4-2168-4e76-835c-364ac06e110f
+		summarizeBy: none
+		sourceColumn: road_category
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dw dim_road' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "traffic_dw"),
+				    dw_dim_road = Source{[Schema="dw",Item="dim_road"]}[Data]
+				in
+				    dw_dim_road
+

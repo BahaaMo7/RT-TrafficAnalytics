@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir psycopg2-binary boto3 duckdb
+
+COPY datalake /app/datalake
+COPY warehouse /app/warehouse
+
+CMD ["python", "-m", "warehouse.etl_loader"]

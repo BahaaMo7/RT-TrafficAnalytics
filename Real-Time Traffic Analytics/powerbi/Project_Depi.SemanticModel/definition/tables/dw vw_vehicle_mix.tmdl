@@ -1,0 +1,37 @@
+table 'dw vw_vehicle_mix'
+	lineageTag: f23b15c8-3de7-4408-9cb4-f6efe23c2ef0
+
+	column road
+		dataType: string
+		lineageTag: 439a631b-3ba8-471a-ba9b-fdb166d18e20
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column vehicle_type
+		dataType: string
+		lineageTag: 9b54779c-9e24-4174-b0b8-786a07428634
+		summarizeBy: none
+		sourceColumn: vehicle_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 9223c745-a101-4930-af46-47325b887211
+		summarizeBy: sum
+		sourceColumn: total_count
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dw vw_vehicle_mix' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "traffic_dw"),
+				    dw_vw_vehicle_mix = Source{[Schema="dw",Item="vw_vehicle_mix"]}[Data]
+				in
+				    dw_vw_vehicle_mix
+

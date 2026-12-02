@@ -1,0 +1,179 @@
+table 'dw vw_gold_windows'
+	lineageTag: 4e816fd8-e8f7-4f99-a918-b40c78ca8923
+
+	measure 'DW Total Vehicles' = COALESCE(SUM('dw vw_gold_windows'[vehicle_count]), 0)
+		formatString: #,0
+		lineageTag: 1b6e4b20-52f0-4a8e-9a47-100000000001
+
+	measure 'Weighted Avg Speed' = DIVIDE(SUMX('dw vw_gold_windows', 'dw vw_gold_windows'[avg_speed] * 'dw vw_gold_windows'[vehicle_count]), SUM('dw vw_gold_windows'[vehicle_count]), 0)
+		formatString: 0.0
+		lineageTag: 1b6e4b20-52f0-4a8e-9a47-100000000002
+
+	measure 'Congestion Rate' = DIVIDE(CALCULATE(COUNTROWS('dw vw_gold_windows'), 'dw vw_gold_windows'[is_congested] = TRUE()), COUNTROWS('dw vw_gold_windows'), 0)
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 1b6e4b20-52f0-4a8e-9a47-100000000003
+
+	column road
+		dataType: string
+		lineageTag: 4985e0fd-4aad-47b7-957e-949331ae7a28
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_start
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 114a9dd3-165b-43a5-894d-b06acfd2d0bd
+		summarizeBy: none
+		sourceColumn: window_start
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_end
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 8e061447-aa8b-4afb-8a12-a2e2f4703120
+		summarizeBy: none
+		sourceColumn: window_end
+
+		annotation SummarizationSetBy = Automatic
+
+	column vehicle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 7f60bef1-920c-4623-8406-3b0d5c0ecd01
+		summarizeBy: sum
+		sourceColumn: vehicle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_speed
+		dataType: double
+		lineageTag: 178c26cf-7ff7-4ea9-836f-ab813b075275
+		summarizeBy: sum
+		sourceColumn: avg_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column min_speed
+		dataType: double
+		lineageTag: 671640c1-472e-45d5-bcb8-ecc44d5a8697
+		summarizeBy: sum
+		sourceColumn: min_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column max_speed
+		dataType: double
+		lineageTag: dbcf2774-c8af-499e-9e93-d053e14cead1
+		summarizeBy: sum
+		sourceColumn: max_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column unique_vehicles
+		dataType: int64
+		formatString: 0
+		lineageTag: 7a4cac42-2e9a-4592-8559-9c200922652b
+		summarizeBy: sum
+		sourceColumn: unique_vehicles
+
+		annotation SummarizationSetBy = Automatic
+
+	column car_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 95ee117a-fc4f-4c13-baa2-4b335e6c0500
+		summarizeBy: sum
+		sourceColumn: car_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column truck_count
+		dataType: int64
+		formatString: 0
+		lineageTag: eae79226-ef63-43f6-b878-aac386a5bd34
+		summarizeBy: sum
+		sourceColumn: truck_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column bus_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 9a6a3284-4050-4f04-bbde-cb3c469579c7
+		summarizeBy: sum
+		sourceColumn: bus_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column motorcycle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: a8a5d41d-5fdb-40c2-a315-c3146384e878
+		summarizeBy: sum
+		sourceColumn: motorcycle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column bicycle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 94b2ca80-8af6-4280-9eac-fe5573738522
+		summarizeBy: sum
+		sourceColumn: bicycle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 61545a00-75e4-490c-bda6-d292249fc933
+		summarizeBy: none
+		sourceColumn: window_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column road_category
+		dataType: string
+		lineageTag: 8cbe2c90-09ae-4a64-aa74-e38eabf93a9a
+		summarizeBy: none
+		sourceColumn: road_category
+
+		annotation SummarizationSetBy = Automatic
+
+	column time_of_day_bucket
+		dataType: string
+		lineageTag: 77479dc2-76ec-485d-a8cc-718690bfb79c
+		summarizeBy: none
+		sourceColumn: time_of_day_bucket
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_congested
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: c2170f64-4063-4e5d-ba78-26614dcb94d0
+		summarizeBy: none
+		sourceColumn: is_congested
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dw vw_gold_windows' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "traffic_dw"),
+				    dw_vw_gold_windows = Source{[Schema="dw",Item="vw_gold_windows"]}[Data]
+				in
+				    dw_vw_gold_windows
+

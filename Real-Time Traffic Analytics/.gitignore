@@ -1,0 +1,10 @@
+data/
+__pycache__/
+all_together.txt
+.pytest_cache/
+alerts_log.jsonl
+.env
+*.pyc
+.venv/
+**/.pbi/cache.abf
+**/.pbi/localSettings.json

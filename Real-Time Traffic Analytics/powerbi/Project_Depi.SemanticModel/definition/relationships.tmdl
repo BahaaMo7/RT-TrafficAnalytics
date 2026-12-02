@@ -1,0 +1,36 @@
+relationship d7062195-203d-9037-f8d6-fd42dab97a83
+	fromColumn: gold_windows.road
+	toColumn: Roads.road
+
+relationship 7e85aecc-d571-5646-f0c2-cb56a78d80b3
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: Roads.road
+	toColumn: gold_summary.road
+
+relationship f936df90-16c7-3096-fee7-9d67b222e099
+	fromColumn: alerts.road
+	toColumn: Roads.road
+
+relationship 7763c45b-71ce-5eef-639a-f6e2e48b455b
+	fromColumn: 'dw vw_gold_windows'.road
+	toColumn: 'dw dim_road'.road_id
+
+relationship a806f8ed-5de0-3139-fbb6-634583c1b03d
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: 'dw dim_road'.road_id
+	toColumn: 'dw vw_gold_summary'.road
+
+relationship 043a7621-dcf6-4e70-c7b9-21727994e1a0
+	fromColumn: 'dw vw_hourly_traffic_trends'.road
+	toColumn: 'dw dim_road'.road_id
+
+relationship d551bb02-1acc-a58f-9213-4a49ae5df2a6
+	fromColumn: 'dw vw_vehicle_mix'.road
+	toColumn: 'dw dim_road'.road_id
+
+relationship 59d1bab7-3edb-0bc3-c524-d4756a1cddc4
+	fromColumn: 'dw vw_alerts'.road
+	toColumn: 'dw dim_road'.road_id
+

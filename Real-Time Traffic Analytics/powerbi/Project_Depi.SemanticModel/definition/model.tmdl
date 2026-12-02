@@ -1,0 +1,28 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["gold_summary","gold_windows","alerts","dw dim_road","dw vw_gold_windows","dw vw_gold_summary","dw vw_hourly_traffic_trends","dw vw_vehicle_mix","dw vw_alerts"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table gold_summary
+ref table gold_windows
+ref table alerts
+ref table Roads
+ref table 'dw dim_road'
+ref table 'dw vw_gold_windows'
+ref table 'dw vw_gold_summary'
+ref table 'dw vw_hourly_traffic_trends'
+ref table 'dw vw_vehicle_mix'
+ref table 'dw vw_alerts'
+
+ref cultureInfo en-US
+

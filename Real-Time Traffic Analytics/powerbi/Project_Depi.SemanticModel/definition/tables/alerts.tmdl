@@ -1,0 +1,88 @@
+table alerts
+	lineageTag: 6ee6aaeb-5a9f-4725-9637-2aca006066b6
+
+	measure 'Active Alerts' = COUNTROWS(alerts)
+		lineageTag: cbfcc4cd-3e8d-487a-a7c7-8aeb6248d936
+
+	column alert_type
+		dataType: string
+		lineageTag: de799f41-0762-4bf6-87f6-0c65a8aa44fa
+		summarizeBy: none
+		sourceColumn: alert_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column severity
+		dataType: string
+		lineageTag: 04423656-745e-4287-bbf7-8744209b8be4
+		summarizeBy: none
+		sourceColumn: severity
+
+		annotation SummarizationSetBy = Automatic
+
+	column road
+		dataType: string
+		lineageTag: 408202ad-f6e2-4a8f-a03d-6d7e8fedc8f8
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column vehicle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: b375444a-332a-4e0a-b6c3-0706db6a6b8e
+		summarizeBy: sum
+		sourceColumn: vehicle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_speed
+		dataType: double
+		lineageTag: 6951829a-9f69-46bb-9049-309bce91ad5d
+		summarizeBy: sum
+		sourceColumn: avg_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column window_start
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 42e6b83f-944c-4f7e-9312-568defe8b117
+		summarizeBy: none
+		sourceColumn: window_start
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_end
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 71c9672f-0ba8-4f5f-b12a-d84949f0c78f
+		summarizeBy: none
+		sourceColumn: window_end
+
+		annotation SummarizationSetBy = Automatic
+
+	column detected_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: e0ddfef7-274d-4e27-9312-f5da9dfb3009
+		summarizeBy: none
+		sourceColumn: detected_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition alerts = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents("http://localhost:8000/alerts?limit=1000&format=csv"),[Delimiter=",", Columns=8, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"alert_type", type text}, {"severity", type text}, {"road", type text}, {"vehicle_count", Int64.Type}, {"avg_speed", type number}, {"window_start", type datetime}, {"window_end", type datetime}, {"detected_at", type datetime}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

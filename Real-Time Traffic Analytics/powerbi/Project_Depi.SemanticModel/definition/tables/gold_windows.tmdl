@@ -1,0 +1,148 @@
+table gold_windows
+	lineageTag: 8267ae0c-1e2f-461b-a0cd-f9af02e291b4
+
+	measure 'Avg Speed' = FORMAT(AVERAGE(gold_windows[avg_speed]), "0.0") & " km/h"
+		lineageTag: 308ed08e-38a9-48b9-801f-af9a23e54ca3
+
+	column road
+		dataType: string
+		lineageTag: a3215ee0-09bc-4d34-8f89-6df79ddcd056
+		summarizeBy: none
+		sourceColumn: road
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_start
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: d6f27777-e96d-46eb-9cdf-78647df8c26a
+		summarizeBy: none
+		sourceColumn: window_start
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_end
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 4877aed8-a818-4f0a-b778-411cd73556b7
+		summarizeBy: none
+		sourceColumn: window_end
+
+		annotation SummarizationSetBy = Automatic
+
+	column vehicle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: d49d4cca-0160-4172-a870-628bc023ca96
+		summarizeBy: sum
+		sourceColumn: vehicle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column avg_speed
+		dataType: double
+		lineageTag: bb67eb8f-514a-4ced-a2f0-fd883fe10c9b
+		summarizeBy: sum
+		sourceColumn: avg_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column min_speed
+		dataType: double
+		lineageTag: 916278f2-8544-468b-a328-78b529db3b66
+		summarizeBy: sum
+		sourceColumn: min_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column max_speed
+		dataType: double
+		lineageTag: 350058b3-e815-4e16-9bf5-bf12f8c03fc0
+		summarizeBy: sum
+		sourceColumn: max_speed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column unique_vehicles
+		dataType: int64
+		formatString: 0
+		lineageTag: 644468da-e9c3-4cf9-964e-6cc5a2f7c138
+		summarizeBy: sum
+		sourceColumn: unique_vehicles
+
+		annotation SummarizationSetBy = Automatic
+
+	column car_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 5335d6e2-064e-4be0-bf7f-73218c94f308
+		summarizeBy: sum
+		sourceColumn: car_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column truck_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 15b41a3f-53b9-426a-8700-a2671346fddf
+		summarizeBy: sum
+		sourceColumn: truck_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column bus_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 20912940-98ac-48e3-972e-b78d3f2bc41c
+		summarizeBy: sum
+		sourceColumn: bus_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column motorcycle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: d241aca7-7964-4acc-b4b7-5fe9fbdf65dd
+		summarizeBy: sum
+		sourceColumn: motorcycle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column bicycle_count
+		dataType: int64
+		formatString: 0
+		lineageTag: f469e40b-c28b-41be-aed9-9ef23bc563fe
+		summarizeBy: sum
+		sourceColumn: bicycle_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column window_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 66b8c49b-12ab-4b14-b9dc-041cb1781edd
+		summarizeBy: none
+		sourceColumn: window_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition gold_windows = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(Web.Contents("http://localhost:8000/gold/windows?limit=5000&format=csv"),[Delimiter=",", Columns=14, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"road", type text}, {"window_start", type datetime}, {"window_end", type datetime}, {"vehicle_count", Int64.Type}, {"avg_speed", type number}, {"min_speed", type number}, {"max_speed", type number}, {"unique_vehicles", Int64.Type}, {"car_count", Int64.Type}, {"truck_count", Int64.Type}, {"bus_count", Int64.Type}, {"motorcycle_count", Int64.Type}, {"bicycle_count", Int64.Type}, {"window_date", type date}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+
