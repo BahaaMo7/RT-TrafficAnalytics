@@ -22,7 +22,7 @@
 
 ---
 
-## ✨ Key Highlights
+##  Key Highlights
 
 - **Single-Command Local Cloud Stack:** 8 orchestrated Docker containers mirroring Microsoft Azure (`Event Hubs → Kafka KRaft`, `Stream Analytics → PySpark`, `ADLS Gen2 → MinIO`, `Synapse → PostgreSQL 16`, `Logic Apps → Alert Consumer`) with zero cloud billing blockers.
 - **Two-Speed Streaming Analytics:** One Kafka stream fans out into **9 concurrent PySpark queries** — delivering stateless speeding/standstill alerts in **`0.50–0.96 s`** while sealing watermarked 1-minute Gold Parquet KPIs with 100% accuracy.
@@ -39,7 +39,7 @@
 
 ---
 
-## 🏗️ Architecture
+##  Architecture
 
 ```mermaid
 flowchart LR
@@ -99,7 +99,7 @@ flowchart LR
 
 ---
 
-## 🚀 Quick Start
+##  Quick Start
 
 **Prerequisites:** Docker Desktop (running) and Python 3.10+.
 
